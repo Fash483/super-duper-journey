@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magnet Vault</title>
+<style>
+/* ============================================================
+   MAGNET VAULT — single-file build, NocoDB-backed
+   ============================================================ */
+:root{
+  --background: 330 40% 97%;
+  --foreground: 330 35% 18%;
+  --card: 330 30% 99%;
+  --popover: 330 30% 99%;
+  --primary: 330 85% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 330 35% 92%;
+  --secondary-foreground: 330 35% 25%;
+  --muted: 330 25% 93%;
+  --muted-foreground: 330 20% 48%;
+  --accent: 310 40% 90%;
+  --accent-foreground: 330 35% 25%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 330 30% 85%;
+  --input: 330 25% 90%;
+  --ring: 330 85% 52%;
+  --sidebar-background: 330 35% 95%;
+  --sidebar-foreground: 330 35% 22%;
+  --radius: 0.5rem;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar{width:6px;height:6px;background:transparent;}
+::-webkit-scrollbar-thumb{background:hsl(var(--border));border-radius:3px;}
+*{scrollbar-width:thin;scrollbar-color:hsl(var(--border)) transparent;}
+
+button{font-family:inherit;}
+input,textarea,select{font-family:inherit;}
+
+.gradient-text{
+  background: linear-gradient(135deg, hsl(var(--primary)), hsl(300 70% 50%));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+
+/* ---------- layout shell ---------- */
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+#header{
+  position:sticky; top:0; z-index:30;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px; height:56px; flex-shrink:0;
+  border-bottom:1px solid hsl(var(--border));
+  background: hsl(var(--background) / 0.95);
+  backdrop-filter: blur(6px);
+}
+#header h1{font-size:1.125rem;font-weight:700;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.header-left{display:flex;align-items:center;gap:8px;min-width:0;}
+.header-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+
+#body-row{display:flex;flex:1;min-height:0;}
+#sidebar{
+  display:none; flex-direction:column; width:264px; flex-shrink:0;
+  border-right:1px solid hsl(var(--border)); overflow-y:auto;
+  background: hsl(var(--sidebar-background));
+}
+@media (min-width:768px){ #sidebar{display:flex;} }
+#sidebar .inner{padding:12px;display:flex;flex-direction:column;gap:4px;}
+.divider{height:1px;background:hsl(var(--border));margin:8px 0;}
+
+#main{display:flex;flex:1;flex-direction:column;min-width:0;}
+#content{flex:1;min-height:0;overflow-y:auto;padding-bottom:64px;}
+@media (min-width:768px){ #content{padding-bottom:0;} }
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border-radius: var(--radius); font-size:0.75rem; font-weight:500;
+  border:1px solid transparent; cursor:pointer; transition:background .15s,color .15s,border-color .15s;
+  white-space:nowrap; padding:0 12px; height:32px;
+}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-primary{background:hsl(var(--primary));color:hsl(var(--primary-foreground));}
+.btn-primary:hover:not(:disabled){background:hsl(330 85% 46%);}
+.btn-secondary{background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));}
+.btn-secondary:hover:not(:disabled){background:hsl(330 35% 87%);}
+.btn-outline{background:transparent;border-color:hsl(var(--border));color:hsl(var(--foreground));}
+.btn-outline:hover:not(:disabled){background:hsl(var(--muted));}
+.btn-ghost{background:transparent;color:hsl(var(--muted-foreground));}
+.btn-ghost:hover:not(:disabled){background:hsl(var(--muted));color:hsl(var(--foreground));}
+.btn-destructive-ghost{background:transparent;color:hsl(var(--destructive));}
+.btn-destructive-ghost:hover:not(:disabled){background:hsl(0 72% 51% / 0.1);}
+.btn-sm-icon{width:32px;padding:0;}
+
+/* ---------- inputs ---------- */
+.field-label{
+  font-size:0.7rem;color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:5px;
+  margin-bottom:4px; font-weight:500;
+}
+.input, textarea.input{
+  width:100%; height:28px; border-radius:6px; border:1px solid hsl(var(--border));
+  background:hsl(var(--muted)); color:hsl(var(--foreground)); font-size:0.75rem;
+  padding:0 10px; outline:none;
+}
+.input:focus, textarea.input:focus{ box-shadow:0 0 0 2px hsl(var(--ring)/0.4); border-color:hsl(var(--ring)); }
+textarea.input{height:auto;padding:8px 10px;line-height:1.4;resize:none;font-family: ui-monospace, monospace;font-size:0.7rem;}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23999'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:24px;}
+
+.field-group{margin-bottom:12px;}
+.field-row{display:flex;gap:8px;align-items:flex-end;}
+.field-row > div{flex:1;min-width:0;}
+.w-28{width:112px;flex:none !important;}
+
+/* ---------- collapsible section ---------- */
+.section-trigger{
+  width:100%;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;
+  font-size:0.875rem;font-weight:500;background:transparent;border:none;cursor:pointer;
+  color:hsl(var(--muted-foreground)); transition:background .15s,color .15s; text-align:left;
+}
+.section-trigger:hover{background:hsl(var(--muted));color:hsl(var(--foreground));}
+.section-trigger .chev{transition:transform .15s;flex-shrink:0;}
+.section-trigger.closed .chev{transform:rotate(-90deg);}
+.section-trigger .sec-icon{color:hsl(var(--primary));flex-shrink:0;}
+.section-content{padding:8px 8px 4px 8px;}
+.section-content.hidden{display:none;}
+.section-help{font-size:0.7rem;color:hsl(var(--muted-foreground));line-height:1.5;margin:0 0 8px;}
+
+/* ---------- priority words ---------- */
+.pword{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;background:hsl(var(--muted));margin-bottom:4px;}
+.pword span{flex:1;font-size:0.7rem;font-weight:600;font-family:ui-monospace,monospace;text-transform:uppercase;color:hsl(var(--foreground));}
+.pword button{width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:none;background:none;border-radius:4px;color:hsl(var(--muted-foreground));cursor:pointer;}
+.pword button:hover{color:hsl(var(--foreground));background:hsl(var(--border)/0.4);}
+.pword button:disabled{opacity:.3;cursor:not-allowed;}
+.pword button.danger:hover{color:hsl(var(--destructive));}
+
+/* ---------- action bar ---------- */
+#actionbar{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid hsl(var(--border));
+  flex-shrink:0;overflow-x:auto;background:hsl(var(--card));
+}
+.spacer{margin-left:auto;}
+
+/* dropdown */
+.dropdown{position:relative;}
+.dropdown-menu{
+  position:absolute;right:0;top:calc(100% + 4px);min-width:200px;background:hsl(var(--popover));
+  border:1px solid hsl(var(--border));border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);
+  padding:4px;z-index:50;display:none;
+}
+.dropdown.open .dropdown-menu{display:block;}
+.dropdown-item{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;font-size:0.75rem;
+  cursor:pointer;color:hsl(var(--foreground));background:none;border:none;width:100%;text-align:left;
+}
+.dropdown-item:hover{background:hsl(var(--muted));}
+.dropdown-item.danger{color:hsl(var(--destructive));}
+.dropdown-item.danger:hover{background:hsl(0 72% 51%/0.1);}
+.dropdown-sep{height:1px;background:hsl(var(--border));margin:4px 0;}
+
+/* ---------- list / rows ---------- */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 16px;text-align:center;color:hsl(var(--muted-foreground));}
+.empty-state .emoji{font-size:2.5rem;margin-bottom:12px;}
+.empty-state p{font-size:0.875rem;margin:0;}
+.empty-state .sub{font-size:0.75rem;opacity:.6;margin-top:4px;}
+
+ul.link-list{list-style:none;margin:0;padding:0;}
+li.link-row{
+  display:flex;align-items:flex-start;gap:12px;padding:12px;border-bottom:1px solid hsl(var(--border));
+  cursor:pointer;user-select:none;transition:background .15s;position:relative;
+}
+li.link-row:hover{background:hsl(var(--muted)/0.6);}
+li.link-row.selected{background:hsl(var(--primary)/0.1);}
+li.link-row.is-hidden{opacity:.4;}
+.checkbox{
+  margin-top:2px;width:16px;height:16px;border-radius:4px;border:1px solid hsl(var(--border));
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,border-color .15s;
+}
+li.link-row.selected .checkbox{background:hsl(var(--primary));border-color:hsl(var(--primary));}
+.checkbox svg{width:10px;height:10px;color:white;display:none;}
+li.link-row.selected .checkbox svg{display:block;}
+.row-content{flex:1;min-width:0;}
+.row-title-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.row-title{font-size:0.875rem;font-weight:500;word-break:break-word;color:hsl(var(--foreground));}
+li.link-row.is-hidden .row-title{text-decoration:line-through;color:hsl(var(--muted-foreground));}
+.se-badge{flex-shrink:0;font-size:0.625rem;font-family:ui-monospace,monospace;padding:2px 6px;border-radius:4px;font-weight:600;background:hsl(var(--primary)/0.15);color:hsl(var(--primary));border:1px solid hsl(var(--primary)/0.4);}
+.hidden-badge{flex-shrink:0;font-size:0.625rem;padding:2px 6px;border-radius:4px;background:hsl(var(--muted));color:hsl(var(--muted-foreground));}
+.row-dn{font-size:0.75rem;color:hsl(var(--muted-foreground));word-break:break-word;margin:4px 0 0;}
+.row-magnet-wrap{margin-top:4px;}
+.row-magnet{
+  font-size:0.6875rem;font-family:ui-monospace,monospace;word-break:break-all;color:hsl(var(--primary));
+  margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.row-magnet.expanded{display:block;-webkit-line-clamp:unset;overflow:visible;}
+.row-expand-btn{font-size:0.625rem;color:hsl(var(--muted-foreground));background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:2px;padding:2px 0;margin-top:2px;}
+.row-expand-btn:hover{color:hsl(var(--foreground));}
+.row-date{font-size:0.625rem;color:hsl(var(--muted-foreground)/0.5);margin:4px 0 0;}
+.row-actions{flex-shrink:0;display:flex;align-items:center;gap:4px;opacity:1;}
+@media (min-width:768px){ .row-actions{opacity:0;transition:opacity .15s;} li.link-row:hover .row-actions{opacity:1;} }
+.row-action-btn{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:hsl(var(--muted-foreground));}
+.row-action-btn:hover{background:hsl(var(--muted));color:hsl(var(--foreground));}
+.row-action-btn.danger:hover{background:hsl(0 72% 51%/0.1);color:hsl(var(--destructive));}
+
+/* ---------- group view ---------- */
+.groups-wrap{display:flex;flex-direction:column;gap:16px;padding:12px;}
+.group-card{border-radius:12px;border:1px solid hsl(var(--border));overflow:hidden;}
+.group-header{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-bottom:1px solid hsl(var(--border));background:hsl(var(--muted));}
+.group-header-left{display:flex;align-items:center;gap:8px;}
+.group-title{font-size:0.875rem;font-weight:600;}
+.group-of{font-size:0.75rem;color:hsl(var(--muted-foreground));}
+.group-count{font-size:0.6875rem;padding:2px 6px;border-radius:4px;font-weight:500;background:hsl(var(--primary)/0.15);color:hsl(var(--primary));}
+.group-empty{font-size:0.75rem;color:hsl(var(--muted-foreground));text-align:center;padding:16px 0;}
+
+/* ---------- status bar ---------- */
+#statusbar{display:flex;align-items:center;gap:12px;padding:8px 16px;border-top:1px solid hsl(var(--border));font-size:0.75rem;flex-shrink:0;background:hsl(var(--card));}
+.status-dot{width:8px;height:8px;border-radius:50%;}
+.status-row{display:flex;align-items:center;gap:6px;}
+.status-vline{width:1px;height:12px;background:hsl(var(--border));}
+
+/* ---------- error banner ---------- */
+#errorbar{padding:8px 16px;font-size:0.75rem;color:hsl(var(--destructive));border-bottom:1px solid hsl(0 70% 25%);background:hsl(0 70% 10%);display:none;}
+
+/* ---------- mobile bottom bar ---------- */
+#mobilebar{
+  display:flex; position:fixed; bottom:0; left:0; right:0; z-index:40;
+  border-top:1px solid hsl(var(--border)); background:hsl(var(--background));
+}
+@media (min-width:768px){ #mobilebar{display:none;} }
+.mobile-tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:8px 0;background:none;border:none;cursor:pointer;color:hsl(var(--muted-foreground));position:relative;
+}
+.mobile-tab.active{color:hsl(var(--primary));}
+.mobile-tab .lbl{font-size:0.625rem;font-weight:500;}
+.mobile-tab.active::after{content:'';position:absolute;bottom:0;width:32px;height:2px;border-radius:2px;background:hsl(var(--primary));}
+
+/* sheet */
+#sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:49;display:none;}
+#sheet-backdrop.open{display:block;}
+#sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;background:hsl(var(--background));
+  border-radius:16px 16px 0 0;border:1px solid hsl(var(--border));max-height:80dvh;overflow-y:auto;
+  transform:translateY(100%);transition:transform .25s ease;padding-bottom:env(safe-area-inset-bottom);
+}
+#sheet.open{transform:translateY(0);}
+.sheet-header{padding:14px 16px 8px;}
+.sheet-title{font-size:0.875rem;font-weight:600;}
+.sheet-body{padding:0 12px 24px;}
+@media (min-width:768px){ #sheet-backdrop, #sheet{display:none !important;} }
+
+/* ---------- toast ---------- */
+#toast-wrap{position:fixed;top:16px;right:16px;z-index:100;display:flex;flex-direction:column;gap:8px;max-width:320px;}
+.toast{
+  padding:10px 14px;border-radius:8px;font-size:0.8rem;box-shadow:0 6px 20px rgba(0,0,0,.15);
+  background:hsl(var(--card));border:1px solid hsl(var(--border));color:hsl(var(--foreground));
+  animation:toast-in .2s ease;
+}
+.toast.success{border-color:hsl(140 50% 50%/0.4);}
+.toast.error{border-color:hsl(var(--destructive)/0.5);color:hsl(var(--destructive));}
+@keyframes toast-in{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+
+/* ---------- spin / shake ---------- */
+@keyframes mv-spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+.mv-spin{animation:mv-spin 1s linear infinite;}
+
+/* ============================================================
+   AMBIENT FX — glitter dots + butterflies that float the FULL
+   height of the viewport (bottom all the way past the top)
+   ============================================================ */
+@keyframes glitter-pulse{0%,100%{opacity:0;transform:scale(.5);}50%{opacity:1;transform:scale(1);}}
+.glitter-dot{position:fixed;width:4px;height:4px;border-radius:50%;pointer-events:none;animation:glitter-pulse 2s ease-in-out infinite;z-index:0;}
+
+@keyframes butterfly-float{
+  0%   { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  6%   { opacity: var(--bf-op, 0.5); }
+  50%  { transform: translateY(-55vh) translateX(calc(var(--drift-x,30px) * 0.5)) rotate(8deg); }
+  85%  { transform: translateY(-100vh) translateX(var(--drift-x,30px)) rotate(-6deg); }
+  95%  { opacity: var(--bf-op, 0.5); }
+  100% { transform: translateY(-130vh) translateX(calc(var(--drift-x,30px) * 1.2)) rotate(3deg); opacity: 0; }
+}
+.butterfly-float{
+  position:fixed; left:0; top:100vh; /* start below the fold, animate fully up past the top */
+  pointer-events:none; font-size:1.25rem; animation: butterfly-float linear infinite; z-index:0;
+  will-change: transform, opacity;
+}
+
+/* ============================================================
+   utility
+   ============================================================ */
+.hidden{display:none !important;}
+.icon{width:14px;height:14px;display:inline-block;vertical-align:middle;}
+.icon-sm{width:12px;height:12px;}
+.flex-1{flex:1;}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     CONFIG — fill these in, then reload the page
+     ============================================================ -->
+<script>
+const NOCODB_CONFIG = {
+  // Base URL of your NocoDB instance, no trailing slash
+  // e.g. "https://app.nocodb.com" or "https://nocodb.mydomain.com"
+  baseUrl: "https://app.nocodb.com/api/v2/",
+
+  // The Table ID (starts with "m...") — find it in NocoDB under
+  // your table's API docs / the URL when viewing the table
+  tableId: "mvaehwyiybmdfa0",
+
+  // Personal API token — NocoDB account menu -> "API Tokens"
+  apiToken: "nc_pat_v2Da41B3LacM2NXKkEzIjGlBiaP6zPLB9jLr2ina",
+
+  // Exact column names as they appear in your NocoDB table.
+  // Defaults match a table created to mirror the old schema.
+  fields: {
+    title: "title",
+    magnet: "magnet",
+    createdAt: "created_date",
+    updatedAt: "updated_date",
+    hidden: "hidden", // boolean/checkbox column used by "hide" (not delete) on dedupe
+  },
+};
+</script>
+
+<div id="app">
+
+  <!-- ===================== HEADER ===================== -->
+  <header id="header">
+    <div class="header-left">
+      <span style="font-size:1.25rem;">🦋</span>
+      <h1 class="gradient-text">Magnet Vault</h1>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-ghost" id="btn-sync-header" title="Sync from database">
+        <svg class="icon" id="sync-icon-header" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+        <span class="hidden-sm" style="font-size:0.75rem;">Sync</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="body-row">
+    <!-- ===================== SIDEBAR (desktop) ===================== -->
+    <aside id="sidebar">
+      <div class="inner" id="sidebar-inner"><!-- panels injected here --></div>
+    </aside>
+
+    <!-- ===================== MAIN ===================== -->
+    <div id="main">
+      <div id="actionbar"></div>
+      <div id="errorbar"></div>
+      <div id="content"></div>
+      <div id="statusbar"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MOBILE BOTTOM BAR ===================== -->
+  <nav id="mobilebar">
+    <button class="mobile-tab" data-tab="add">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <span class="lbl">Add</span>
+    </button>
+    <button class="mobile-tab" data-tab="filter">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+      <span class="lbl">Filter</span>
+    </button>
+    <button class="mobile-tab" data-tab="tools">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+      <span class="lbl">Tools</span>
+    </button>
+    <button class="mobile-tab" data-tab="bookmarklet">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+      <span class="lbl">Bookmarks</span>
+    </button>
+  </nav>
+  <div id="sheet-backdrop"></div>
+  <div id="sheet">
+    <div class="sheet-header"><div class="sheet-title gradient-text" id="sheet-title"></div></div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   MAGNET VAULT — application logic
+   ============================================================ */
+
+/* ---------------------- toast ---------------------- */
+function toast(msg, type) {
+  const wrap = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .2s'; setTimeout(() => el.remove(), 200); }, 3200);
+}
+const toastSuccess = (m) => toast(m, 'success');
+const toastError = (m) => toast(m, 'error');
+const toastInfo = (m) => toast(m, '');
+
+function confirmDialog(msg) { return window.confirm(msg); }
+
+/* ---------------------- magnet utils ---------------------- */
+function parseMagnetTitle(magnet) {
+  if (!magnet) return '';
+  const m = magnet.match(/[?&]dn=([^&]+)/i);
+  if (m) {
+    let raw = m[1].replace(/\+/g, ' ');
+    try { raw = decodeURIComponent(raw); } catch (e) {}
+    return raw.replace(/[._]+/g, ' ').trim();
+  }
+  return '';
+}
+
+function isValidMagnet(v) {
+  const s = (v || '').trim();
+  return /^magnet:\?/i.test(s) && /xt=urn:btih:[a-z0-9]+/i.test(s);
+}
+
+function parseSeasonEpisode(title) {
+  if (!title) return null;
+  let m = title.match(/s(\d{1,2})[\s._-]*e(\d{1,3})/i);
+  if (m) return { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) };
+  m = title.match(/\b(\d{1,2})x(\d{1,3})\b/i);
+  if (m) return { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) };
+  return null;
+}
+
+function sortByEpisode(links) {
+  return [...links].sort((a, b) => {
+    const seA = parseSeasonEpisode(a.title);
+    const seB = parseSeasonEpisode(b.title);
+    if (!seA && !seB) return 0;
+    if (!seA) return 1;
+    if (!seB) return -1;
+    if (seA.season !== seB.season) return seA.season - seB.season;
+    return seA.episode - seB.episode;
+  });
+}
+
+function applyFilters(links, filters) {
+  let result = [...links];
+
+  if (filters.show.trim()) {
+    const show = filters.show.trim().toLowerCase();
+    result = result.filter((l) =>
+      l.title.toLowerCase().includes(show) ||
+      parseMagnetTitle(l.magnet).toLowerCase().includes(show));
+  }
+  if (filters.term.trim()) {
+    const terms = filters.term.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    result = result.filter((l) => {
+      const hay = (l.title + ' ' + parseMagnetTitle(l.magnet)).toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }
+  if (filters.or.trim()) {
+    const orTerms = filters.or.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    result = result.filter((l) => {
+      const hay = (l.title + ' ' + parseMagnetTitle(l.magnet)).toLowerCase();
+      return orTerms.some((t) => hay.includes(t));
+    });
+  }
+  if (filters.only.trim()) {
+    const only = filters.only.trim().toLowerCase();
+    result = result.filter((l) => (l.title + ' ' + parseMagnetTitle(l.magnet)).toLowerCase().includes(only));
+  }
+  if (filters.except.trim()) {
+    const except = filters.except.trim().toLowerCase();
+    result = result.filter((l) => !(l.title + ' ' + parseMagnetTitle(l.magnet)).toLowerCase().includes(except));
+  }
+  return result;
+}
+
+function dedupeByEpisode(links, priorityWords, settings) {
+  const groups = new Map();
+  const noEpisode = [];
+  for (const link of links) {
+    const se = parseSeasonEpisode(link.title);
+    if (!se) { noEpisode.push(link); continue; }
+    const key = 's' + se.season + 'e' + se.episode;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(link);
+  }
+  const kept = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) { kept.push(group[0]); continue; }
+    let winner;
+    if (settings.mode === 'keep-first') {
+      winner = group[0];
+    } else if (settings.mode === 'keep-second') {
+      winner = group[1] || group[0];
+    } else {
+      const rp = settings.removePhrase ? settings.removePhrase.toLowerCase() : '';
+      winner = group.reduce((best, link) => {
+        let hay = (link.title + ' ' + link.magnet).toLowerCase();
+        let bestHay = (best.title + ' ' + best.magnet).toLowerCase();
+        if (rp) { hay = hay.split(rp).join(''); bestHay = bestHay.split(rp).join(''); }
+        const score = priorityWords.findIndex((w) => hay.includes(w.toLowerCase()));
+        const bestScore = priorityWords.findIndex((w) => bestHay.includes(w.toLowerCase()));
+        const s = score === -1 ? 9999 : score;
+        const bs = bestScore === -1 ? 9999 : bestScore;
+        return s < bs ? link : best;
+      });
+    }
+    kept.push(winner);
+  }
+  return [...kept, ...noEpisode];
+}
+
+function exactDedupe(links) {
+  const seen = new Set();
+  return links.filter((l) => {
+    if (seen.has(l.magnet)) return false;
+    seen.add(l.magnet);
+    return true;
+  });
+}
+
+/**
+ * splitIntoGroups — FIXED so that "number of groups" and "amount per group"
+ * each work fully independently of one another:
+ *   - perGroup only            -> as many groups as needed, each sized perGroup
+ *                                  (last group gets the remainder)
+ *   - splitCount only          -> exactly splitCount groups, evenly sized
+ *   - both provided            -> exactly splitCount groups, each sized perGroup
+ *                                  (any leftover links beyond splitCount*perGroup
+ *                                   are appended as one extra trailing group so
+ *                                   nothing gets silently dropped)
+ */
+function splitIntoGroups(links, splitCount, perGroup) {
+  const hasSplit = !!(splitCount && splitCount >= 2);
+  const hasPerGroup = !!(perGroup && perGroup >= 1);
+
+  if (!hasSplit && !hasPerGroup) return [links];
+
+  if (hasPerGroup && !hasSplit) {
+    // amount-per-group drives everything; number of groups is derived
+    const groups = [];
+    for (let i = 0; i < links.length; i += perGroup) {
+      groups.push(links.slice(i, i + perGroup));
+    }
+    return groups.length ? groups : [[]];
+  }
+
+  if (hasSplit && !hasPerGroup) {
+    // number-of-groups drives everything; size is derived (even split)
+    const size = Math.ceil(links.length / splitCount);
+    const groups = [];
+    for (let i = 0; i < splitCount; i++) {
+      groups.push(links.slice(i * size, (i + 1) * size));
+    }
+    return groups;
+  }
+
+  // both provided: exactly splitCount groups of perGroup each, plus a
+  // trailing overflow group for anything left over so links never vanish
+  const groups = [];
+  for (let i = 0; i < splitCount; i++) {
+    groups.push(links.slice(i * perGroup, (i + 1) * perGroup));
+  }
+  const consumed = splitCount * perGroup;
+  if (consumed < links.length) {
+    groups.push(links.slice(consumed));
+  }
+  return groups;
+}
+
+function applyHide(links, hideCount, hidePosition) {
+  const hidden = new Set();
+  if (!hideCount || hideCount <= 0) return hidden;
+  const count = Math.min(hideCount, links.length);
+  const slice = hidePosition === 'top' ? links.slice(0, count) : links.slice(-count);
+  for (const l of slice) hidden.add(l.id);
+  return hidden;
+}
+
+/* ---------------------- NocoDB API layer ---------------------- */
+const NocoAPI = (() => {
+  const cfg = NOCODB_CONFIG;
+  const F = cfg.fields;
+
+  function headers() {
+    return { 'Content-Type': 'application/json', 'xc-token': cfg.apiToken };
+  }
+  function recordsUrl() {
+    return cfg.baseUrl.replace(/\/$/, '') + '/api/v2/tables/' + cfg.tableId + '/records';
+  }
+
+  function toLink(r) {
+    return {
+      id: String(r.Id != null ? r.Id : r.id),
+      title: String(r[F.title] != null ? r[F.title] : ''),
+      magnet: String(r[F.magnet] != null ? r[F.magnet] : ''),
+      created_date: r[F.createdAt] != null ? String(r[F.createdAt]) : '',
+      updated_date: r[F.updatedAt] != null ? String(r[F.updatedAt]) : '',
+      hidden: !!r[F.hidden],
+    };
+  }
+
+  function isConfigured() {
+    return cfg.baseUrl && !cfg.baseUrl.startsWith('PASTE_') &&
+      cfg.tableId && !cfg.tableId.startsWith('PASTE_') &&
+      cfg.apiToken && !cfg.apiToken.startsWith('PASTE_');
+  }
+
+  async function fetchLinks() {
+    if (!isConfigured()) throw new Error('NocoDB is not configured yet — edit NOCODB_CONFIG at the top of the file.');
+    let all = [];
+    let offset = 0;
+    const limit = 200;
+    while (true) {
+      const url = recordsUrl() + '?limit=' + limit + '&offset=' + offset + '&sort=-' + encodeURIComponent('Id');
+      const res = await fetch(url, { headers: headers() });
+      if (!res.ok) throw new Error('NocoDB fetch failed (' + res.status + ')');
+      const data = await res.json();
+      const list = data.list || [];
+      all = all.concat(list.map(toLink));
+      if (list.length < limit) break;
+      offset += limit;
+      if (offset > 50000) break;
+    }
+    return all;
+  }
+
+  async function insertLink(title, magnet) {
+    const body = {};
+    body[F.title] = title;
+    body[F.magnet] = magnet;
+    const res = await fetch(recordsUrl(), { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('Insert failed');
+    const data = await res.json();
+    return toLink(data);
+  }
+
+  async function insertManyLinks(items) {
+    if (!items.length) return [];
+    const body = items.map((it) => {
+      const o = {};
+      o[F.title] = it.title;
+      o[F.magnet] = it.magnet;
+      return o;
+    });
+    const res = await fetch(recordsUrl(), { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('Bulk insert failed');
+    const data = await res.json();
+    const arr = Array.isArray(data) ? data : [data];
+    return arr.map(toLink);
+  }
+
+  async function deleteLinks(ids) {
+    if (!ids.length) return;
+    const body = ids.map((id) => ({ Id: isNaN(Number(id)) ? id : Number(id) }));
+    const res = await fetch(recordsUrl(), { method: 'DELETE', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('Delete failed');
+  }
+
+  async function deleteAllLinks(allIds) {
+    await deleteLinks(allIds);
+  }
+
+  /** Hide (not delete) — sets the hidden flag column to true for given ids */
+  async function setHidden(ids, hiddenVal) {
+    if (!ids.length) return;
+    const body = ids.map((id) => {
+      const o = { Id: isNaN(Number(id)) ? id : Number(id) };
+      o[F.hidden] = hiddenVal;
+      return o;
+    });
+    const res = await fetch(recordsUrl(), { method: 'PATCH', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('Hide update failed — make sure a "' + F.hidden + '" checkbox column exists on the table.');
+  }
+
+  return { fetchLinks, insertLink, insertManyLinks, deleteLinks, deleteAllLinks, setHidden, isConfigured };
+})();
+
+/* ---------------------- state ---------------------- */
+const DEFAULT_FILTERS = {
+  show: '', term: '', or: '', only: '', except: '',
+  hideCount: '', hidePosition: 'top', splitCount: '', perGroup: '',
+};
+const DEFAULT_DEDUPE = { mode: 'priority', removePhrase: '' };
+const DEFAULT_PRIORITY_WORDS = ['2160p', '4k', '1080p', 'bluray', 'remux', 'web-dl', 'webrip', '720p'];
+
+const state = {
+  links: [],
+  syncing: false,
+  connected: false,
+  error: '',
+  filters: { ...DEFAULT_FILTERS },
+  selectedIds: new Set(),
+  priorityWords: [...DEFAULT_PRIORITY_WORDS],
+  dedupeSettings: { ...DEFAULT_DEDUPE },
+  mobileTab: null,
+};
+
+/* ---------------------- derived getters ---------------------- */
+function getFiltered() {
+  // dedupe/hide/group work on *visible* (non-manually-hidden) links by default,
+  // matching prior behavior — manually-hidden links stay in the vault but out of view
+  const base = state.links.filter((l) => !l.hidden);
+  return applyFilters(base, state.filters);
+}
+function isFilterActive() {
+  const f = state.filters;
+  const check = { ...f, hideCount: '', hidePosition: 'top', splitCount: '', perGroup: '' };
+  return Object.values(check).some((v) => String(v).trim());
+}
+function getHiddenIds(filtered) {
+  const hc = parseInt(state.filters.hideCount, 10);
+  return applyHide(filtered, isNaN(hc) ? 0 : hc, state.filters.hidePosition);
+}
+function getGroups(filtered) {
+  const splitN = parseInt(state.filters.splitCount, 10);
+  const perGroup = parseInt(state.filters.perGroup, 10);
+  const hasSplit = !isNaN(splitN) && splitN >= 2;
+  const hasPerGroup = !isNaN(perGroup) && perGroup >= 1;
+  if (!hasSplit && !hasPerGroup) return null;
+  return splitIntoGroups(filtered, hasSplit ? splitN : 0, hasPerGroup ? perGroup : 0);
+}
+
+/* ---------------------- sync / actions ---------------------- */
+async function sync() {
+  state.syncing = true;
+  state.error = '';
+  renderAll();
+  try {
+    const data = await NocoAPI.fetchLinks();
+    state.links = data;
+    state.connected = true;
+  } catch (e) {
+    state.connected = false;
+    state.error = e instanceof Error ? e.message : 'Sync failed';
+    toastError('Failed to sync from database');
+  } finally {
+    state.syncing = false;
+    renderAll();
+  }
+}
+
+async function handleAdd(title, magnet) {
+  state.syncing = true; renderAll();
+  try {
+    const link = await NocoAPI.insertLink(title, magnet);
+    state.links = [link, ...state.links];
+    toastSuccess('Magnet link added!');
+  } catch (e) {
+    toastError('Failed to add link');
+  } finally {
+    state.syncing = false; renderAll();
+  }
+}
+
+async function handlePasteAdd(raw) {
+  const magnets = (raw.match(/magnet:\?[^\s"'<>]*/gi) || [])
+    .filter(isValidMagnet)
+    .filter((m, i, arr) => arr.indexOf(m) === i);
+  if (!magnets.length) { toastError('No valid magnet links found in pasted text'); return; }
+  state.syncing = true; renderAll();
+  try {
+    const items = magnets.map((m) => ({ title: parseMagnetTitle(m) || '(untitled)', magnet: m }));
+    const added = await NocoAPI.insertManyLinks(items);
+    state.links = [...added, ...state.links];
+    toastSuccess('Added ' + added.length + ' magnet link' + (added.length !== 1 ? 's' : ''));
+  } catch (e) {
+    toastError('Failed to add links');
+  } finally {
+    state.syncing = false; renderAll();
+  }
+}
+
+async function handleDelete(id) {
+  try {
+    await NocoAPI.deleteLinks([id]);
+    state.links = state.links.filter((l) => l.id !== id);
+    state.selectedIds.delete(id);
+    toastSuccess('Deleted');
+    renderAll();
+  } catch (e) {
+    toastError('Failed to delete link');
+  }
+}
+
+function handleToggleSelect(id) {
+  if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+  else state.selectedIds.add(id);
+  renderContent();
+}
+
+function handleCopyAll() {
+  const filtered = getFiltered();
+  const hiddenIds = getHiddenIds(filtered);
+  const copyable = filtered.filter((l) => !hiddenIds.has(l.id));
+  const target = state.selectedIds.size > 0 ? copyable.filter((l) => state.selectedIds.has(l.id)) : copyable;
+  if (!target.length) { toastError('No links to copy'); return; }
+  navigator.clipboard.writeText(target.map((l) => l.magnet).join('\n'));
+  toastSuccess('Copied ' + target.length + ' magnet link' + (target.length !== 1 ? 's' : ''));
+}
+
+function handleCopyGroup(group, idx, hiddenIds) {
+  const copyable = group.filter((l) => !hiddenIds.has(l.id));
+  if (!copyable.length) { toastError('No copyable links in this group'); return; }
+  navigator.clipboard.writeText(copyable.map((l) => l.magnet).join('\n'));
+  toastSuccess('Copied Group ' + idx + ' (' + copyable.length + ' links)');
+}
+
+function handleCopyLink(magnet) {
+  navigator.clipboard.writeText(magnet);
+  toastSuccess('Copied!');
+}
+
+function handleSort() {
+  state.links = sortByEpisode(state.links);
+  toastSuccess('Sorted by episode');
+  renderContent();
+}
+
+/** Dedupe — now HIDES duplicates instead of deleting them. */
+async function handleDedupe() {
+  const source = isFilterActive() ? getFiltered() : state.links.filter((l) => !l.hidden);
+  const deduped = dedupeByEpisode(source, state.priorityWords, state.dedupeSettings);
+  const dedupedIds = new Set(deduped.map((d) => d.id));
+  const toHide = source.filter((l) => !dedupedIds.has(l.id));
+  if (!toHide.length) { toastInfo('No duplicates found'); return; }
+  if (!confirmDialog('Hide ' + toHide.length + ' duplicate' + (toHide.length !== 1 ? 's' : '') + '? (They stay in the vault — use "Show hidden" to bring them back.)')) return;
+  const ids = toHide.map((l) => l.id);
+  try {
+    await NocoAPI.setHidden(ids, true);
+  } catch (e) {
+    toastError(e instanceof Error ? e.message : 'Failed to hide duplicates in DB');
+    return;
+  }
+  const idSet = new Set(ids);
+  state.links = state.links.map((l) => idSet.has(l.id) ? { ...l, hidden: true } : l);
+  toastSuccess('Hid ' + toHide.length + ' duplicate' + (toHide.length !== 1 ? 's' : ''));
+  renderAll();
+}
+
+/** Exact dedupe — also HIDES instead of deleting. */
+async function handleExactDedupe() {
+  const source = isFilterActive() ? getFiltered() : state.links.filter((l) => !l.hidden);
+  const deduped = exactDedupe(source);
+  const dedupedIds = new Set(deduped.map((d) => d.id));
+  const toHide = source.filter((l) => !dedupedIds.has(l.id));
+  if (!toHide.length) { toastInfo('No exact duplicates found'); return; }
+  if (!confirmDialog('Hide ' + toHide.length + ' exact duplicate' + (toHide.length !== 1 ? 's' : '') + '? (They stay in the vault — use "Show hidden" to bring them back.)')) return;
+  const ids = toHide.map((l) => l.id);
+  try {
+    await NocoAPI.setHidden(ids, true);
+  } catch (e) {
+    toastError(e instanceof Error ? e.message : 'Failed to hide duplicates in DB');
+    return;
+  }
+  const idSet = new Set(ids);
+  state.links = state.links.map((l) => idSet.has(l.id) ? { ...l, hidden: true } : l);
+  toastSuccess('Hid ' + toHide.length + ' exact duplicate' + (toHide.length !== 1 ? 's' : ''));
+  renderAll();
+}
+
+async function handleUnhideAll() {
+  const hidden = state.links.filter((l) => l.hidden);
+  if (!hidden.length) { toastInfo('Nothing is hidden'); return; }
+  const ids = hidden.map((l) => l.id);
+  try {
+    await NocoAPI.setHidden(ids, false);
+  } catch (e) {
+    toastError(e instanceof Error ? e.message : 'Failed to unhide');
+    return;
+  }
+  const idSet = new Set(ids);
+  state.links = state.links.map((l) => idSet.has(l.id) ? { ...l, hidden: false } : l);
+  toastSuccess('Unhid ' + hidden.length + ' link' + (hidden.length !== 1 ? 's' : ''));
+  renderAll();
+}
+
+async function handlePurgeFiltered() {
+  const filtered = getFiltered();
+  if (!filtered.length) { toastError('No filtered links to purge'); return; }
+  if (!confirmDialog('Permanently delete ' + filtered.length + ' filtered link' + (filtered.length !== 1 ? 's' : '') + ' from database?')) return;
+  state.syncing = true; renderAll();
+  try {
+    await NocoAPI.deleteLinks(filtered.map((l) => l.id));
+    const ids = new Set(filtered.map((l) => l.id));
+    state.links = state.links.filter((l) => !ids.has(l.id));
+    state.selectedIds = new Set();
+    toastSuccess('Purged ' + filtered.length + ' links');
+  } catch (e) {
+    toastError('Failed to purge links');
+  } finally {
+    state.syncing = false; renderAll();
+  }
+}
+
+async function handlePurge() {
+  if (!confirmDialog('Permanently delete ALL ' + state.links.length + ' links from the vault? This cannot be undone.')) return;
+  state.syncing = true; renderAll();
+  try {
+    await NocoAPI.deleteAllLinks(state.links.map((l) => l.id));
+    state.links = [];
+    state.selectedIds = new Set();
+    toastSuccess('Vault purged!');
+  } catch (e) {
+    toastError('Failed to purge vault');
+  } finally {
+    state.syncing = false; renderAll();
+  }
+}
+
+function moveWord(idx, dir) {
+  const arr = [...state.priorityWords];
+  const target = idx + dir;
+  if (target < 0 || target >= arr.length) return;
+  [arr[idx], arr[target]] = [arr[target], arr[idx]];
+  state.priorityWords = arr;
+  renderSidebarAndSheets();
+}
+function removeWord(idx) {
+  state.priorityWords = state.priorityWords.filter((_, i) => i !== idx);
+  renderSidebarAndSheets();
+}
+function addWord(word) {
+  state.priorityWords = [...state.priorityWords, word];
+  renderSidebarAndSheets();
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function el(tag, attrs, children) {
+  const e = document.createElement(tag);
+  attrs = attrs || {};
+  for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'html') e.innerHTML = attrs[k];
+    else if (k.startsWith('on') && typeof attrs[k] === 'function') e.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  (children || []).forEach((c) => { if (c) e.appendChild(c); });
+  return e;
+}
+function text(s) { return document.createTextNode(s); }
+
+const ICONS = {
+  search: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
+  eyeOff: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>',
+  split: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="8 3 4 7 8 11"></polyline><line x1="4" y1="7" x2="20" y2="7"></line><polyline points="16 21 20 17 16 13"></polyline><line x1="20" y1="17" x2="4" y2="17"></line></svg>',
+  plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
+  paste: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M9 14l2 2 4-4"></path></svg>',
+  star: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+  chevUp: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg>',
+  chevDown: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>',
+  x: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>',
+  bookmark: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>',
+  copy: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
+  sort: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16l4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16"></path></svg>',
+  layers: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
+  refresh: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>',
+  more: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>',
+  trash: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-2 14H7L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"></path></svg>',
+  flame: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17a2.5 2.5 0 0 0 2.5-2.5c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7.5 7.5 0 1 1-15 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>',
+  clipboard: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>',
+  loader: '<svg class="icon mv-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>',
+  eye: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+  trashSm: '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-2 14H7L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"></path></svg>',
+};
+
+/* ---------- AddPanel ---------- */
+function buildAddPanel() {
+  const wrap = el('div', {});
+  let open = true;
+  const titleInput = el('input', { class: 'input', type: 'text', placeholder: 'Auto-filled from magnet if blank' });
+  const magnetInput = el('textarea', { class: 'input', rows: '3', placeholder: 'magnet:?xt=urn:btih:...' });
+
+  magnetInput.addEventListener('input', () => {
+    if (!titleInput.value.trim()) {
+      const parsed = parseMagnetTitle(magnetInput.value);
+      if (parsed) titleInput.value = parsed;
+    }
+    addBtn.disabled = state.syncing || !isValidMagnet(magnetInput.value);
+  });
+
+  const addBtn = el('button', {
+    class: 'btn btn-primary', style: 'flex:1;',
+    onclick: () => {
+      if (!isValidMagnet(magnetInput.value)) return;
+      const t = titleInput.value.trim() || parseMagnetTitle(magnetInput.value) || '(untitled)';
+      handleAdd(t, magnetInput.value.trim());
+      titleInput.value = ''; magnetInput.value = '';
+    },
+  }, [el('span', { html: ICONS.plus }), text(' Add')]);
+  addBtn.disabled = true;
+
+  const pasteBtn = el('button', {
+    class: 'btn btn-outline', style: 'flex:1;', title: 'Parse all magnet links from pasted text',
+    onclick: () => { handlePasteAdd(magnetInput.value); titleInput.value = ''; magnetInput.value = ''; },
+  }, [el('span', { html: ICONS.paste }), text(' Add All Pasted')]);
+
+  const trigger = el('button', { class: 'section-trigger' }, [
+    el('span', { class: 'chev', html: ICONS.chevDown.replace('icon', 'icon-sm') }),
+    el('span', { class: 'sec-icon', html: ICONS.plus.replace('icon', 'icon-sm') }),
+    text('Add Links Manually'),
+  ]);
+  const content = el('div', { class: 'section-content' }, [
+    el('div', { class: 'field-group' }, [el('label', { class: 'field-label' }, [text('Title')]), titleInput]),
+    el('div', { class: 'field-group' }, [el('label', { class: 'field-label' }, [text('Magnet URL')]), magnetInput]),
+    el('div', { style: 'display:flex;gap:8px;' }, [addBtn, pasteBtn]),
+  ]);
+  trigger.addEventListener('click', () => {
+    open = !open;
+    trigger.classList.toggle('closed', !open);
+    content.classList.toggle('hidden', !open);
+  });
+  wrap.appendChild(trigger);
+  wrap.appendChild(content);
+
+  wrap._refresh = () => { addBtn.disabled = state.syncing || !isValidMagnet(magnetInput.value); };
+  return wrap;
+}
+
+/* ---------- FilterSection ---------- */
+function buildFilterSection(onChange) {
+  const wrap = el('div', {});
+  let open = true;
+
+  function field(labelTxt, iconHtml, key, placeholder) {
+    const input = el('input', { class: 'input', type: 'text', placeholder, value: state.filters[key] });
+    input.addEventListener('input', () => { state.filters[key] = input.value; onChange(); });
+    return el('div', { class: 'field-group' }, [
+      el('label', { class: 'field-label' }, [el('span', { html: iconHtml.replace('icon', 'icon-sm') }), text(labelTxt)]),
+      input,
+    ]);
+  }
+
+  const hideCountInput = el('input', { class: 'input', type: 'number', min: '0', placeholder: '0', value: state.filters.hideCount });
+  hideCountInput.addEventListener('input', () => { state.filters.hideCount = hideCountInput.value; onChange(); });
+
+  const hidePosSelect = el('select', { class: 'input' }, [
+    el('option', { value: 'top' }, [text('From Top')]),
+    el('option', { value: 'bottom' }, [text('From Bottom')]),
+  ]);
+  hidePosSelect.value = state.filters.hidePosition;
+  hidePosSelect.addEventListener('change', () => { state.filters.hidePosition = hidePosSelect.value; onChange(); });
+
+  const splitInput = el('input', { class: 'input', type: 'number', min: '2', max: '500', placeholder: 'N groups', value: state.filters.splitCount });
+  splitInput.addEventListener('input', () => { state.filters.splitCount = splitInput.value; onChange(); });
+
+  const perGroupInput = el('input', { class: 'input', type: 'number', min: '1', placeholder: 'links/group', value: state.filters.perGroup });
+  perGroupInput.addEventListener('input', () => { state.filters.perGroup = perGroupInput.value; onChange(); });
+
+  const splitHelp = el('p', { class: 'section-help', style: 'margin-top:-2px;' }, [
+    text('Set either field alone, or both together — each works independently.'),
+  ]);
+
+  const trigger = el('button', { class: 'section-trigger' }, [
+    el('span', { class: 'chev', html: ICONS.chevDown.replace('icon', 'icon-sm') }),
+    el('span', { class: 'sec-icon', html: ICONS.search.replace('icon', 'icon-sm') }),
+    text('Filters'),
+  ]);
+
+  const content = el('div', { class: 'section-content' }, [
+    field('Show name', ICONS.search, 'show', 'e.g. the wire'),
+    field('All keywords (AND)', ICONS.search, 'term', 'e.g. S03 1080p'),
+    field('Any keyword (OR)', ICONS.search, 'or', 'e.g. 2160p REPACK'),
+    field('Only phrase', ICONS.search, 'only', 'e.g. 1080p'),
+    field('Except phrase', ICONS.search, 'except', 'e.g. cam, telesync'),
+    el('div', { style: 'border-top:1px solid hsl(var(--border));padding-top:12px;' }, [
+      el('div', { class: 'field-row field-group' }, [
+        el('div', {}, [
+          el('label', { class: 'field-label' }, [el('span', { html: ICONS.eyeOff.replace('icon', 'icon-sm') }), text('Hide count')]),
+          hideCountInput,
+        ]),
+        el('div', { class: 'w-28' }, [hidePosSelect]),
+      ]),
+      el('div', { class: 'field-row field-group' }, [
+        el('div', {}, [
+          el('label', { class: 'field-label' }, [el('span', { html: ICONS.split.replace('icon', 'icon-sm') }), text('Split groups')]),
+          splitInput,
+        ]),
+        el('div', {}, [
+          el('label', { class: 'field-label' }, [text('Per group')]),
+          perGroupInput,
+        ]),
+      ]),
+      splitHelp,
+    ]),
+  ]);
+
+  trigger.addEventListener('click', () => {
+    open = !open;
+    trigger.classList.toggle('closed', !open);
+    content.classList.toggle('hidden', !open);
+  });
+
+  wrap.appendChild(trigger);
+  wrap.appendChild(content);
+  return wrap;
+}
+
+/* ---------- PriorityPanel ---------- */
+function buildPriorityPanel() {
+  const wrap = el('div', {});
+  let open = true;
+
+  const trigger = el('button', { class: 'section-trigger' }, [
+    el('span', { class: 'chev', html: ICONS.chevDown.replace('icon', 'icon-sm') }),
+    el('span', { class: 'sec-icon', html: ICONS.star.replace('icon', 'icon-sm') }),
+    text('Dedupe Priority Words'),
+  ]);
+
+  const content = el('div', { class: 'section-content' });
+  content.appendChild(el('p', { class: 'section-help' }, [
+    text('When duplicate episodes are found, the link containing the highest-ranked priority word is kept — others are hidden, not deleted.'),
+  ]));
+
+  const modeSelect = el('select', { class: 'input' }, [
+    el('option', { value: 'priority' }, [text('Use priority words')]),
+    el('option', { value: 'keep-first' }, [text('Keep first shown')]),
+    el('option', { value: 'keep-second' }, [text('Keep second shown')]),
+  ]);
+  modeSelect.value = state.dedupeSettings.mode;
+  modeSelect.addEventListener('change', () => { state.dedupeSettings.mode = modeSelect.value; });
+  content.appendChild(el('div', { class: 'field-group' }, [el('label', { class: 'field-label' }, [text('Dedupe mode')]), modeSelect]));
+
+  const removeInput = el('input', { class: 'input', type: 'text', placeholder: 'e.g. REPACK', value: state.dedupeSettings.removePhrase });
+  removeInput.addEventListener('input', () => { state.dedupeSettings.removePhrase = removeInput.value; });
+  content.appendChild(el('div', { class: 'field-group' }, [el('label', { class: 'field-label' }, [text('Phrase to remove from title')]), removeInput]));
+
+  const listWrap = el('div', { class: 'field-group' });
+  function renderList() {
+    listWrap.innerHTML = '';
+    if (!state.priorityWords.length) {
+      listWrap.appendChild(el('p', { class: 'section-help', style: 'text-align:center;' }, [text('No priority words set.')]));
+      return;
+    }
+    state.priorityWords.forEach((word, idx) => {
+      const up = el('button', { onclick: () => moveWord(idx, -1), html: ICONS.chevUp.replace('icon', 'icon-sm') });
+      if (idx === 0) up.disabled = true;
+      const down = el('button', { onclick: () => moveWord(idx, 1), html: ICONS.chevDown.replace('icon', 'icon-sm') });
+      if (idx === state.priorityWords.length - 1) down.disabled = true;
+      const rm = el('button', { class: 'danger', onclick: () => removeWord(idx), html: ICONS.x.replace('icon', 'icon-sm') });
+      listWrap.appendChild(el('div', { class: 'pword' }, [el('span', {}, [text(word)]), up, down, rm]));
+    });
+  }
+  renderList();
+  content.appendChild(listWrap);
+
+  const newWordInput = el('input', { class: 'input', type: 'text', placeholder: 'Add keyword (e.g. 4k)…' });
+  const addBtn = el('button', { class: 'btn btn-primary btn-sm-icon', html: ICONS.plus });
+  function tryAdd() {
+    const w = newWordInput.value.trim().toLowerCase();
+    if (w && !state.priorityWords.includes(w)) {
+      addWord(w);
+      newWordInput.value = '';
+    }
+  }
+  addBtn.addEventListener('click', tryAdd);
+  newWordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAdd(); });
+  content.appendChild(el('div', { style: 'display:flex;gap:8px;' }, [newWordInput, addBtn]));
+
+  trigger.addEventListener('click', () => {
+    open = !open;
+    trigger.classList.toggle('closed', !open);
+    content.classList.toggle('hidden', !open);
+  });
+
+  wrap.appendChild(trigger);
+  wrap.appendChild(content);
+  wrap._renderList = renderList;
+  return wrap;
+}
+
+/* ---------- BookmarkletPanel ---------- */
+function buildBookmarkletPanel() {
+  const wrap = el('div', {});
+  let open = true;
+
+  const trigger = el('button', { class: 'section-trigger' }, [
+    el('span', { class: 'chev', html: ICONS.chevDown.replace('icon', 'icon-sm') }),
+    el('span', { class: 'sec-icon', html: ICONS.bookmark.replace('icon', 'icon-sm') }),
+    text('Browser Integration'),
+  ]);
+
+  function buildCode() {
+    const cfg = NOCODB_CONFIG;
+    const recordsUrl = (cfg.baseUrl || '').replace(/\/$/, '') + '/api/v2/tables/' + cfg.tableId + '/records';
+    const F = cfg.fields;
+    return "javascript:(function(){" +
+      "var magnets=[].slice.call(document.querySelectorAll('a[href^=\"magnet:\"]'));" +
+      "if(!magnets.length){alert('No magnet links found on this page.');return;}" +
+      "var unique=magnets.map(function(a){return a.href;}).filter(function(v,i,s){return s.indexOf(v)===i;});" +
+      "if(!confirm('Found '+unique.length+' magnet link(s). Save to Magnet Vault?'))return;" +
+      "function parseDn(u){var r=u.match(/[?&]dn=([^&]+)/i);if(r){try{return decodeURIComponent(r[1].replace(/[+]/g,' ')).replace(/[._]+/g,' ').trim();}catch(e){return r[1];}}return '(imported)';}" +
+      "var items=unique.map(function(href){var o={};o['" + F.title + "']=parseDn(href);o['" + F.magnet + "']=href;return o;});" +
+      "fetch('" + recordsUrl + "',{method:'POST',headers:{'Content-Type':'application/json','xc-token':'" + cfg.apiToken + "'},body:JSON.stringify(items)})" +
+      ".then(function(r){return r.json();}).then(function(d){var n=Array.isArray(d)?d.length:1;alert('Saved '+n+' link(s) to Magnet Vault.');})" +
+      ".catch(function(e){alert('Error: '+e.message);});" +
+      "})();";
+  }
+
+  const content = el('div', { class: 'section-content' });
+  content.appendChild(el('p', { class: 'section-help', style: 'text-transform:uppercase;font-weight:600;letter-spacing:0.04em;font-size:0.625rem;' }, [text('Step 1 — Install bookmarklet')]));
+  content.appendChild(el('p', { class: 'section-help' }, [text('Drag the button below to your bookmarks bar:')]));
+
+  const bookmarkLink = el('a', {
+    href: buildCode(), draggable: 'true',
+    style: 'display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border-radius:8px;font-size:0.875rem;font-weight:600;cursor:grab;text-decoration:none;color:white;background:linear-gradient(135deg, hsl(var(--primary)), hsl(300 70% 50%));border:1px solid hsl(var(--primary));',
+    onclick: (e) => e.preventDefault(),
+  }, [text('🦋 Save Magnets to Vault')]);
+  content.appendChild(bookmarkLink);
+  content.appendChild(el('p', { class: 'section-help' }, [text("Can't drag? Use Step 2 instead ↓")]));
+
+  content.appendChild(el('p', { class: 'section-help', style: 'text-transform:uppercase;font-weight:600;letter-spacing:0.04em;font-size:0.625rem;margin-top:12px;' }, [text('Step 2 — Or copy & paste manually')]));
+  content.appendChild(el('p', { class: 'section-help' }, [text('Copy the code, create a new bookmark, and paste it as the URL.')]));
+
+  const copyBtn = el('button', { class: 'btn btn-secondary', style: 'width:100%;' }, [el('span', { html: ICONS.copy }), text(' Copy Bookmarklet Code')]);
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(buildCode());
+    copyBtn.innerHTML = '';
+    copyBtn.appendChild(text('Copied!'));
+    setTimeout(() => { copyBtn.innerHTML = ''; copyBtn.appendChild(el('span', { html: ICONS.copy })); copyBtn.appendChild(text(' Copy Bookmarklet Code')); }, 2200);
+  });
+  content.appendChild(copyBtn);
+
+  content.appendChild(el('div', { style: 'border-radius:8px;padding:8px;font-size:0.75rem;border:1px solid hsl(var(--border));background:hsl(var(--muted));margin-top:10px;' }, [
+    el('p', { style: 'margin:0 0 4px;color:hsl(var(--muted-foreground));font-weight:500;' }, [text('How it works:')]),
+    el('p', { style: 'margin:0;color:hsl(var(--muted-foreground));line-height:1.5;' }, [text('The bookmarklet POSTs magnet links directly to your NocoDB table\'s REST API using the token baked into this file. Works on any site.')]),
+  ]));
+
+  const codePre = el('pre', { style: 'font-size:0.625rem;font-family:ui-monospace,monospace;color:hsl(var(--muted-foreground));background:hsl(var(--muted));border-radius:6px;padding:8px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;border:1px solid hsl(var(--border));max-height:112px;margin-top:10px;' }, [text(buildCode())]);
+  content.appendChild(codePre);
+
+  trigger.addEventListener('click', () => {
+    open = !open;
+    trigger.classList.toggle('closed', !open);
+    content.classList.toggle('hidden', !open);
+  });
+
+  wrap.appendChild(trigger);
+  wrap.appendChild(content);
+  return wrap;
+}
+
+/* ---------- assemble sidebar (and mirrored mobile sheet panels) ---------- */
+let sidebarAddPanel, sidebarFilterPanel, sidebarPriorityPanel, sidebarBookmarkPanel;
+function renderSidebar() {
+  const inner = document.getElementById('sidebar-inner');
+  inner.innerHTML = '';
+  sidebarAddPanel = buildAddPanel();
+  sidebarFilterPanel = buildFilterSection(() => renderContent());
+  sidebarPriorityPanel = buildPriorityPanel();
+  sidebarBookmarkPanel = buildBookmarkletPanel();
+  inner.appendChild(sidebarAddPanel);
+  inner.appendChild(el('div', { class: 'divider' }));
+  inner.appendChild(sidebarFilterPanel);
+  inner.appendChild(el('div', { class: 'divider' }));
+  inner.appendChild(sidebarPriorityPanel);
+  inner.appendChild(el('div', { class: 'divider' }));
+  inner.appendChild(sidebarBookmarkPanel);
+}
+function renderSidebarAndSheets() {
+  renderSidebar();
+  if (state.mobileTab) renderSheetBody(state.mobileTab);
+}
+
+/* ---------- ActionBar ---------- */
+function renderActionBar() {
+  const bar = document.getElementById('actionbar');
+  bar.innerHTML = '';
+  const filtered = getFiltered();
+  const filterActive = isFilterActive();
+  const hiddenCount = state.links.filter((l) => l.hidden).length;
+
+  const copyBtn = el('button', {
+    class: 'btn ' + (state.selectedIds.size > 0 ? 'btn-primary' : 'btn-secondary'),
+    onclick: handleCopyAll,
+  }, [el('span', { html: ICONS.copy }), text(' ' + (state.selectedIds.size > 0 ? 'Copy (' + state.selectedIds.size + ')' : 'Copy All'))]);
+  copyBtn.disabled = state.syncing;
+  bar.appendChild(copyBtn);
+
+  const syncBtn = el('button', { class: 'btn btn-secondary', onclick: sync }, [
+    el('span', { html: ICONS.refresh, class: state.syncing ? 'mv-spin' : '' }), text(' Sync'),
+  ]);
+  syncBtn.disabled = state.syncing;
+  bar.appendChild(syncBtn);
+
+  const sortBtn = el('button', { class: 'btn btn-secondary', onclick: () => { handleSort(); renderAll(); }, style: 'display:none;' }, [el('span', { html: ICONS.sort }), text(' Sort')]);
+  sortBtn.disabled = state.syncing;
+  bar.appendChild(sortBtn);
+
+  const dedupeBtn = el('button', { class: 'btn btn-secondary', onclick: handleDedupe, style: 'display:none;' }, [
+    el('span', { html: ICONS.layers }), text(' ' + (filterActive ? 'Dedupe↓ (hide)' : 'Dedupe (hide)')),
+  ]);
+  dedupeBtn.disabled = state.syncing;
+  bar.appendChild(dedupeBtn);
+
+  function applyResponsiveDisplay() {
+    const show = window.innerWidth >= 640;
+    sortBtn.style.display = show ? 'inline-flex' : 'none';
+    dedupeBtn.style.display = show ? 'inline-flex' : 'none';
+  }
+  applyResponsiveDisplay();
+  window.addEventListener('resize', applyResponsiveDisplay);
+
+  // More dropdown
+  const dd = el('div', { class: 'dropdown', style: 'margin-left:auto;' });
+  const moreBtn = el('button', { class: 'btn btn-secondary' }, [el('span', { html: ICONS.more }), text(' More')]);
+  moreBtn.disabled = state.syncing;
+  const menu = el('div', { class: 'dropdown-menu' });
+
+  function menuItem(iconHtml, label, onclick, danger) {
+    return el('button', { class: 'dropdown-item' + (danger ? ' danger' : ''), onclick: () => { dd.classList.remove('open'); onclick(); } }, [
+      el('span', { html: iconHtml.replace('icon', 'icon-sm') }), text(label),
+    ]);
+  }
+
+  // mobile-only sort/dedupe duplicates
+  const sortItem = menuItem(ICONS.sort, 'Sort by Episode', () => { handleSort(); renderAll(); });
+  sortItem.style.display = window.innerWidth < 640 ? 'flex' : 'none';
+  const dedupeItem = menuItem(ICONS.layers, filterActive ? 'Dedupe (filtered, hide)' : 'Dedupe (hide)', handleDedupe);
+  dedupeItem.style.display = window.innerWidth < 640 ? 'flex' : 'none';
+  window.addEventListener('resize', () => {
+    const show = window.innerWidth < 640 ? 'flex' : 'none';
+    sortItem.style.display = show; dedupeItem.style.display = show;
+  });
+  menu.appendChild(sortItem);
+  menu.appendChild(dedupeItem);
+  menu.appendChild(el('div', { class: 'dropdown-sep' }));
+
+  menu.appendChild(menuItem(ICONS.clipboard, filterActive ? 'Exact Dedupe (filtered, hide)' : 'Exact Dedupe (hide)', handleExactDedupe));
+  menu.appendChild(menuItem(ICONS.eye, 'Show Hidden (' + hiddenCount + ')', handleUnhideAll));
+  menu.appendChild(el('div', { class: 'dropdown-sep' }));
+  menu.appendChild(menuItem(ICONS.trash, 'Purge Filtered', handlePurgeFiltered, true));
+  menu.appendChild(menuItem(ICONS.flame, 'Purge Vault', handlePurge, true));
+
+  moreBtn.addEventListener('click', (e) => { e.stopPropagation(); dd.classList.toggle('open'); });
+  document.addEventListener('click', () => dd.classList.remove('open'));
+  dd.appendChild(moreBtn);
+  dd.appendChild(menu);
+  bar.appendChild(dd);
+}
+
+/* ---------- LinkRow ---------- */
+function buildLinkRow(link, isSelected, isHidden) {
+  const se = parseSeasonEpisode(link.title);
+  const dn = parseMagnetTitle(link.magnet);
+  const date = link.created_date ? (() => { const d = new Date(link.created_date); return isNaN(d.getTime()) ? link.created_date : d.toLocaleString(); })() : '';
+
+  const checkbox = el('div', { class: 'checkbox' }, [el('span', { html: '<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' })]);
+
+  const titleLine = el('div', { class: 'row-title-line' }, [
+    el('span', { class: 'row-title' }, [text(link.title || '(untitled)')]),
+  ]);
+  if (se) {
+    titleLine.appendChild(el('span', { class: 'se-badge' }, [text('S' + String(se.season).padStart(2, '0') + 'E' + String(se.episode).padStart(2, '0'))]));
+  }
+  if (isHidden) {
+    titleLine.appendChild(el('span', { class: 'hidden-badge' }, [text('hidden')]));
+  }
+
+  const contentDiv = el('div', { class: 'row-content' }, [titleLine]);
+  if (dn && dn !== link.title) {
+    contentDiv.appendChild(el('p', { class: 'row-dn' }, [text(dn)]));
+  }
+
+  const magnetP = el('p', { class: 'row-magnet' }, [text(link.magnet)]);
+  const expandBtn = el('button', { class: 'row-expand-btn' }, [el('span', { html: ICONS.chevDown.replace('icon', 'icon-sm') }), text(' show full link')]);
+  let expanded = false;
+  expandBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    expanded = !expanded;
+    magnetP.classList.toggle('expanded', expanded);
+    expandBtn.innerHTML = '';
+    expandBtn.appendChild(el('span', { html: (expanded ? ICONS.chevUp : ICONS.chevDown).replace('icon', 'icon-sm') }));
+    expandBtn.appendChild(text(expanded ? ' collapse' : ' show full link'));
+  });
+  const magnetWrap = el('div', { class: 'row-magnet-wrap', onclick: (e) => e.stopPropagation() }, [magnetP, expandBtn]);
+  contentDiv.appendChild(magnetWrap);
+  contentDiv.appendChild(el('p', { class: 'row-date' }, [text(date)]));
+
+  const copyBtn = el('button', { class: 'row-action-btn', title: 'Copy magnet link', onclick: () => handleCopyLink(link.magnet) }, [el('span', { html: ICONS.copy.replace('icon', 'icon-sm') })]);
+  const delBtn = el('button', { class: 'row-action-btn danger', title: 'Delete', onclick: () => handleDelete(link.id) }, [el('span', { html: ICONS.trashSm })]);
+  const actions = el('div', { class: 'row-actions', onclick: (e) => e.stopPropagation() }, [copyBtn, delBtn]);
+
+  const li = el('li', {
+    class: 'link-row' + (isSelected ? ' selected' : '') + (isHidden ? ' is-hidden' : ''),
+    onclick: () => handleToggleSelect(link.id),
+  }, [checkbox, contentDiv, actions]);
+
+  return li;
+}
+
+/* ---------- LinkList / GroupView ---------- */
+function buildEmptyState(msg, sub) {
+  const wrap = el('div', { class: 'empty-state' }, [
+    el('span', { class: 'emoji' }, [text('🦋')]),
+    el('p', {}, [text(msg)]),
+  ]);
+  if (sub) wrap.appendChild(el('p', { class: 'sub' }, [text(sub)]));
+  return wrap;
+}
+
+function renderContent() {
+  const content = document.getElementById('content');
+  content.innerHTML = '';
+
+  const filtered = getFiltered();
+  const hiddenIds = getHiddenIds(filtered);
+  const groups = getGroups(filtered);
+
+  if (groups) {
+    if (groups.every((g) => g.length === 0)) {
+      content.appendChild(buildEmptyState('No magnet links match the current filters.'));
+    } else {
+      const wrap = el('div', { class: 'groups-wrap' });
+      groups.forEach((group, idx) => {
+        const header = el('div', { class: 'group-header' }, [
+          el('div', { class: 'group-header-left' }, [
+            el('span', {}, [text('🦋')]),
+            el('span', { class: 'group-title' }, [text('Group ' + (idx + 1))]),
+            el('span', { class: 'group-of' }, [text('of ' + groups.length)]),
+            el('span', { class: 'group-count' }, [text(group.length + ' link' + (group.length !== 1 ? 's' : ''))]),
+          ]),
+          el('button', { class: 'btn btn-ghost', style: 'height:28px;', onclick: () => handleCopyGroup(group, idx + 1, hiddenIds) }, [el('span', { html: ICONS.copy.replace('icon', 'icon-sm') }), text(' Copy Group')]),
+        ]);
+        const card = el('div', { class: 'group-card' }, [header]);
+        if (group.length === 0) {
+          card.appendChild(el('p', { class: 'group-empty' }, [text('No links in this group.')]));
+        } else {
+          const ul = el('ul', { class: 'link-list' });
+          group.forEach((l) => ul.appendChild(buildLinkRow(l, state.selectedIds.has(l.id), hiddenIds.has(l.id))));
+          card.appendChild(ul);
+        }
+        wrap.appendChild(card);
+      });
+      content.appendChild(wrap);
+    }
+  } else {
+    if (!filtered.length) {
+      content.appendChild(buildEmptyState('No magnet links in the vault yet.', 'Add some below!'));
+    } else {
+      const ul = el('ul', { class: 'link-list' });
+      filtered.forEach((l) => ul.appendChild(buildLinkRow(l, state.selectedIds.has(l.id), hiddenIds.has(l.id))));
+      content.appendChild(ul);
+    }
+  }
+
+  renderActionBar();
+  renderStatusBar();
+}
+
+/* ---------- StatusBar ---------- */
+function renderStatusBar() {
+  const bar = document.getElementById('statusbar');
+  bar.innerHTML = '';
+  const filtered = getFiltered();
+
+  const statusRow = el('div', { class: 'status-row' });
+  if (state.syncing) {
+    statusRow.appendChild(el('span', { html: ICONS.loader.replace('icon', 'icon-sm'), style: 'color:hsl(var(--primary));' }));
+    statusRow.appendChild(el('span', { style: 'color:hsl(var(--muted-foreground));' }, [text('Syncing…')]));
+  } else if (state.connected) {
+    statusRow.appendChild(el('span', { class: 'status-dot', style: 'background:hsl(140 70% 55%);' }));
+    statusRow.appendChild(el('span', { style: 'color:hsl(var(--muted-foreground));' }, [text('Vault Synced')]));
+  } else {
+    statusRow.appendChild(el('span', { class: 'status-dot', style: 'background:hsl(0 70% 55%);' }));
+    statusRow.appendChild(el('span', { style: 'color:hsl(var(--muted-foreground));' }, [text('Disconnected')]));
+  }
+  bar.appendChild(statusRow);
+  bar.appendChild(el('div', { class: 'status-vline' }));
+  bar.appendChild(el('span', { style: 'color:hsl(var(--muted-foreground));' }, [
+    el('span', { style: 'color:hsl(var(--foreground));font-weight:500;' }, [text(String(filtered.length))]),
+    text(' / ' + state.links.length + ' shown'),
+  ]));
+}
+
+/* ---------- error bar ---------- */
+function renderErrorBar() {
+  const bar = document.getElementById('errorbar');
+  if (state.error) {
+    bar.style.display = 'block';
+    bar.textContent = state.error;
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+/* ---------- header sync icon ---------- */
+function renderHeader() {
+  const icon = document.getElementById('sync-icon-header');
+  icon.classList.toggle('mv-spin', state.syncing);
+  document.getElementById('btn-sync-header').disabled = state.syncing;
+}
+
+/* ---------- mobile bottom bar + sheet ---------- */
+function renderMobileTabs() {
+  document.querySelectorAll('.mobile-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === state.mobileTab);
+  });
+}
+
+const SHEET_TITLES = { add: 'Add Magnet', filter: 'Filter & Search', tools: 'Priority & Dedupe', bookmarklet: 'Browser Integration' };
+
+function renderSheetBody(tab) {
+  const body = document.getElementById('sheet-body');
+  body.innerHTML = '';
+  document.getElementById('sheet-title').textContent = SHEET_TITLES[tab] || '';
+  if (tab === 'add') body.appendChild(buildAddPanel());
+  if (tab === 'filter') body.appendChild(buildFilterSection(() => renderContent()));
+  if (tab === 'tools') body.appendChild(buildPriorityPanel());
+  if (tab === 'bookmarklet') body.appendChild(buildBookmarkletPanel());
+}
+
+function openSheet(tab) {
+  state.mobileTab = tab;
+  renderSheetBody(tab);
+  document.getElementById('sheet-backdrop').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+  renderMobileTabs();
+}
+function closeSheet() {
+  state.mobileTab = null;
+  document.getElementById('sheet-backdrop').classList.remove('open');
+  document.getElementById('sheet').classList.remove('open');
+  renderMobileTabs();
+}
+
+document.querySelectorAll('.mobile-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    if (state.mobileTab === tab) closeSheet();
+    else openSheet(tab);
+  });
+});
+document.getElementById('sheet-backdrop').addEventListener('click', closeSheet);
+
+/* ---------- master render ---------- */
+function renderAll() {
+  renderHeader();
+  renderErrorBar();
+  renderSidebar();
+  renderContent();
+  renderMobileTabs();
+  if (state.mobileTab) renderSheetBody(state.mobileTab);
+}
+
+document.getElementById('btn-sync-header').addEventListener('click', sync);
+
+/* ============================================================
+   AMBIENT FX — glitter dots + full-height floating butterflies
+   ============================================================ */
+function initGlitterDots() {
+  const COLORS = ['#db2777', '#9333ea', '#a855f7', '#ec4899', '#c084fc', '#e879f9', '#be185d', '#7c3aed', '#f472b6'];
+  for (let i = 0; i < 60; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'glitter-dot';
+    const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    dot.style.cssText =
+      'left:' + (Math.random() * 100) + 'vw;' +
+      'top:' + (Math.random() * 100) + 'vh;' +
+      'background:' + color + ';' +
+      'animation-duration:' + (1.5 + Math.random() * 3) + 's;' +
+      'animation-delay:' + (-Math.random() * 4) + 's;' +
+      'box-shadow:0 0 6px 2px ' + color + '66;' +
+      'width:' + (2 + Math.random() * 4) + 'px;' +
+      'height:' + (2 + Math.random() * 4) + 'px;';
+    document.body.appendChild(dot);
+  }
+}
+
+/**
+ * Butterflies float the ENTIRE height of the screen: each one spawns at a
+ * random point below the bottom edge and the keyframes (see CSS) carry it
+ * all the way past the top edge before looping, with a randomized negative
+ * animation-delay so they appear staggered across the full vertical range
+ * rather than all clustering at the bottom on load.
+ */
+function initButterflies() {
+  const COUNT = 40;
+  const EMOJIS = ['🦋', '🦋', '🦋', '🦋', '🩷', '🌸', '🦋'];
+  for (let i = 0; i < COUNT; i++) {
+    const el = document.createElement('div');
+    el.className = 'butterfly-float';
+    el.textContent = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+    const driftX = -60 + Math.random() * 120;
+    const duration = 9 + Math.random() * 18; // seconds for a full bottom -> top pass
+    el.style.cssText =
+      'left:' + (Math.random() * 100) + 'vw;' +
+      'animation-duration:' + duration + 's;' +
+      'animation-delay:' + (-Math.random() * duration) + 's;' + // stagger across the full path, not just at the bottom
+      '--bf-op:' + (0.28 + Math.random() * 0.45) + ';' +
+      'font-size:' + (0.65 + Math.random() * 1.4) + 'rem;' +
+      '--drift-x:' + driftX + 'px;';
+    document.body.appendChild(el);
+  }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+initGlitterDots();
+initButterflies();
+renderAll();
+
+if (!NocoAPI.isConfigured()) {
+  state.error = 'NocoDB is not configured. Open this HTML file in a text editor and fill in NOCODB_CONFIG (baseUrl, tableId, apiToken) near the top, then reload.';
+  renderErrorBar();
+  toastError('NocoDB not configured yet — see the banner above.');
+} else {
+  sync();
+}
+
+// import via URL ?import=magnet:...&import=magnet:...
+(function handleUrlImports() {
+  const params = new URLSearchParams(window.location.search);
+  const imports = params.getAll('import');
+  if (imports.length) {
+    const magnets = imports.filter(isValidMagnet);
+    if (magnets.length && NocoAPI.isConfigured()) {
+      const items = magnets.map((m) => ({ title: parseMagnetTitle(m) || '(imported)', magnet: m }));
+      NocoAPI.insertManyLinks(items).then((added) => {
+        state.links = [...added, ...state.links];
+        toastSuccess('Imported ' + added.length + ' magnet link' + (added.length !== 1 ? 's' : ''));
+        renderAll();
+      }).catch(() => toastError('Failed to import magnet links'));
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }
+})();
+</script>
+</body>
+</html>
